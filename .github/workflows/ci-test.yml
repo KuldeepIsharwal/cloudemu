@@ -1,106 +1,72 @@
 name: ci-test-bigquery-schema
-
 on:
   push:
-    branches:
-      - ci-test-base
-      - ci-test-change
-      - ci-test-failproof
-
+    branches: [ci-test-base, ci-test-change, ci-test-failproof]
 permissions: {}
-
 env:
   GOPROXY: https://proxy.golang.org,direct
   GOSUMDB: sum.golang.org
-
 jobs:
   format:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.25'
-          cache: false
-      - name: Check formatting
-        shell: bash
+        with: {go-version: '1.25', cache: true}
+      - name: gofmt check
         run: |
-          unformatted="$(gofmt -l .)"
-          if [ -n "$unformatted" ]; then
-            echo "Unformatted files:"
-            echo "$unformatted"
-            exit 1
-          fi
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "$out"; gofmt -d providers/gcp/bigquery/tables.go; exit 1; fi
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.25'
-          cache: true
-      - name: Install golangci-lint
-        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
-      - name: Lint
-        run: $(go env GOPATH)/bin/golangci-lint run --timeout=9m ./...
+        with: {go-version: '1.25', cache: true}
+      - run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+      - run: $(go env GOPATH)/bin/golangci-lint run --timeout=9m ./...
   test-bigquery:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.25'
-          cache: true
+        with: {go-version: '1.25', cache: true}
       - run: go test ./server/gcp/bigquery/ ./providers/gcp/bigquery/
   test-all:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android || true
+          df -h
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.25'
-          cache: true
+        with: {go-version: '1.25', cache: true}
       - run: go test ./...
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-go@v5
-        with:
-          go-version: '1.25'
-          cache: true
+        with: {go-version: '1.25', cache: true}
       - run: go build ./...
   vet:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-go@v5
-        id: setup-go
-        with:
-          go-version: '1.25'
-          cache: true
-      - name: Download modules
-        env:
-          GOMAXPROCS: '16'
-        run: go mod download
-      - name: Vet
-        if: "!cancelled() && steps.setup-go.outcome == 'success'"
-        run: go vet ./...
+        with: {go-version: '1.25', cache: true}
+      - run: go mod download
+      - run: go vet ./...
