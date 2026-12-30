@@ -1,0 +1,37 @@
+name: ci-test-bigquery-schema
+on:
+  push:
+    branches: [ci-test-base, ci-test-change, ci-test-failproof]
+permissions: {}
+env:
+  GOPROXY: https://proxy.golang.org,direct
+  GOSUMDB: sum.golang.org
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with: {go-version: '1.25', cache: false}
+      - run: test -z "$(gofmt -l .)"
+  lint-new:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: actions/setup-go@v5
+        with: {go-version: '1.25', cache: false}
+      - run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+      - run: $(go env GOPATH)/bin/golangci-lint run --new-from-rev=ba10bd3 --timeout=9m ./...
+  test-bigquery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@v5
+        with: {go-version: '1.25', cache: false}
+      - run: go test ./server/gcp/bigquery/ ./providers/gcp/bigquery/
